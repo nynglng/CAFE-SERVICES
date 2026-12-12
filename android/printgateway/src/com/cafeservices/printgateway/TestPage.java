@@ -26,7 +26,8 @@ public final class TestPage {
         Paint body = paint(ReceiptRenderer.BODY_SIZE, false);
 
         String[] lines = {
-                "printer: " + settingOrDash(Settings.printerName()),
+                "printer: " + settingOrDash(Settings.printerName())
+                        + " (" + Settings.printerInterface() + ")",
                 "paper: " + paper.name + "  (" + paper.paperWidth + " dots)",
                 "print width: " + Settings.printWidthMm() + " mm at "
                         + Settings.dpi() + " dpi",

@@ -21,7 +21,8 @@ import java.util.List;
  * Paired printers come first, because that is what a set-up till has. Search
  * then adds anything discoverable nearby, for the first run at a new cafe -
  * a printer that has never been paired shows up here, and picking it lets
- * Android pair on the first print.
+ * Android pair on the first print. A USB printer has its own, simpler list;
+ * see showUsb.
  */
 public final class PrinterPicker {
 
@@ -51,7 +52,7 @@ public final class PrinterPicker {
 
         int checked = -1;
         for (int i = 0; i < devices.size(); i++) {
-            if (devices.get(i).address.equals(Settings.printerAddress())) {
+            if (devices.get(i).address.equals(Settings.bluetoothAddress())) {
                 checked = i;
                 break;
             }
@@ -96,7 +97,7 @@ public final class PrinterPicker {
                     public void onClick(DialogInterface d, int which) {
                         if (which < devices.size()) {
                             BluetoothPrinter.Device device = devices.get(which);
-                            Settings.setPrinter(device.name, device.address);
+                            Settings.setBluetoothPrinter(device.name, device.address);
                         }
                     }
                 })
@@ -125,6 +126,60 @@ public final class PrinterPicker {
                         search(activity);
                     }
                 });
+    }
+
+    /**
+     * Choosing a USB printer: whatever printer-class device is plugged in.
+     *
+     * There is nothing to search for - a cable is either in or not - so this
+     * lists what Android can see now. Choosing one asks Android's permission
+     * straight away, while someone is standing at the device to answer.
+     */
+    public static void showUsb(final Activity activity, final Runnable onChosen) {
+        final List<UsbPrinter.Device> devices = UsbPrinter.attached(activity);
+        if (devices.isEmpty()) {
+            toast(activity, "No USB printer found. Plug it in with the OTG cable, "
+                    + "check the printer is on, then press Search again.");
+            return;
+        }
+
+        String[] rows = new String[devices.size()];
+        final int[] selected = {-1};
+        for (int i = 0; i < devices.size(); i++) {
+            rows[i] = devices.get(i).toString();
+            if (devices.get(i).id.equals(Settings.usbPrinterId())) {
+                selected[0] = i;
+            }
+        }
+        if (selected[0] < 0 && devices.size() == 1) {
+            selected[0] = 0; // the only printer there is
+        }
+
+        new AlertDialog.Builder(activity)
+                .setTitle("USB printer")
+                .setSingleChoiceItems(rows, selected[0], new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        selected[0] = which;
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .setPositiveButton("Use this", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        if (selected[0] < 0) {
+                            return;
+                        }
+                        UsbPrinter.Device device = devices.get(selected[0]);
+                        Settings.setUsbPrinter(device.name, device.id);
+                        UsbPrinter.drop();
+                        if (!UsbPrinter.hasPermission(activity, device)) {
+                            UsbPrinter.requestPermission(activity, device);
+                        }
+                        onChosen.run();
+                    }
+                })
+                .show();
     }
 
     private static void search(Activity activity) {

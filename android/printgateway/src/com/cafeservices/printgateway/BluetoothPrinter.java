@@ -104,7 +104,7 @@ public final class BluetoothPrinter {
      * closes the socket and tries once more with a fresh one.
      */
     public static String send(Context context, byte[] payload) {
-        String address = Settings.printerAddress();
+        String address = Settings.bluetoothAddress();
         if (address.length() == 0) {
             return "no printer chosen";
         }

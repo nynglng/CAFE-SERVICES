@@ -42,6 +42,14 @@ public final class Settings {
     private static final String KEY_PRINT_RECEIPTS = "printReceipts";
     private static final String KEY_PRINTER_NAME = "printerName";
     private static final String KEY_PRINTER_ADDRESS = "printerAddress";
+    private static final String KEY_PRINTER_INTERFACE = "printerInterface";
+    private static final String KEY_USB_PRINTER_NAME = "usbPrinterName";
+    private static final String KEY_USB_PRINTER_ID = "usbPrinterId";
+
+    /** How the printer is connected, named as Loyverse's Interface dropdown names it. */
+    public static final String INTERFACE_BLUETOOTH = "Bluetooth";
+    public static final String INTERFACE_USB = "USB";
+    public static final String[] INTERFACE_CHOICES = {INTERFACE_BLUETOOTH, INTERFACE_USB};
 
     /**
      * Nothing until the cafe's own network is typed in under Printer: a
@@ -296,19 +304,66 @@ public final class Settings {
         }
     }
 
-    /** The Bluetooth printer this gateway prints to; empty until chosen. */
-    public static String printerName() {
-        return prefs == null ? "" : prefs.getString(KEY_PRINTER_NAME, "");
+    /**
+     * Bluetooth or USB. Bluetooth is the default because every gateway set up
+     * before USB existed prints over Bluetooth, and must carry on doing so
+     * after an update without anyone opening this screen.
+     */
+    public static String printerInterface() {
+        String value = prefs == null ? INTERFACE_BLUETOOTH
+                : prefs.getString(KEY_PRINTER_INTERFACE, INTERFACE_BLUETOOTH);
+        return INTERFACE_USB.equals(value) ? INTERFACE_USB : INTERFACE_BLUETOOTH;
     }
 
+    public static boolean usb() {
+        return INTERFACE_USB.equals(printerInterface());
+    }
+
+    public static void setPrinterInterface(String value) {
+        if (prefs != null) {
+            prefs.edit().putString(KEY_PRINTER_INTERFACE,
+                    INTERFACE_USB.equals(value) ? INTERFACE_USB : INTERFACE_BLUETOOTH).apply();
+        }
+    }
+
+    /**
+     * The printer this gateway prints to, over whichever interface is chosen;
+     * empty until one is picked. Each interface keeps its own choice, so
+     * switching back and forth does not lose the other one.
+     */
+    public static String printerName() {
+        if (prefs == null) {
+            return "";
+        }
+        return usb() ? prefs.getString(KEY_USB_PRINTER_NAME, "")
+                : prefs.getString(KEY_PRINTER_NAME, "");
+    }
+
+    /** What identifies the chosen printer: a Bluetooth address or a USB id. */
     public static String printerAddress() {
+        return usb() ? usbPrinterId() : bluetoothAddress();
+    }
+
+    public static String bluetoothAddress() {
         return prefs == null ? "" : prefs.getString(KEY_PRINTER_ADDRESS, "");
     }
 
-    public static void setPrinter(String name, String address) {
+    public static void setBluetoothPrinter(String name, String address) {
         if (prefs != null) {
             prefs.edit().putString(KEY_PRINTER_NAME, name == null ? "" : name)
                     .putString(KEY_PRINTER_ADDRESS, address == null ? "" : address).apply();
+        }
+    }
+
+    /** "0483:5743" - vendor and product, which survive a replug. */
+    public static String usbPrinterId() {
+        return prefs == null ? "" : prefs.getString(KEY_USB_PRINTER_ID, "");
+    }
+
+    public static void setUsbPrinter(String name, String id) {
+        if (prefs != null) {
+            prefs.edit().putString(KEY_USB_PRINTER_NAME, name == null ? "" : name)
+                    .putString(KEY_USB_PRINTER_ID, id == null ? "" : id).apply();
         }
     }
 

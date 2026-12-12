@@ -398,7 +398,7 @@ public class MainActivity extends Activity {
         addressLine.setText(addresses());
         String printer = Settings.printerName();
         printerLine.setText(printer.length() > 0
-                ? "Printer: " + printer
+                ? "Printer: " + printer + " (" + Settings.printerInterface() + ")"
                 : "Printer: none chosen - tap Printer above");
 
         List<PrintJob> jobs = PrintServerService.jobs();

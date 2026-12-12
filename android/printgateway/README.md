@@ -13,28 +13,19 @@ pointed at the device's own address. What arrives is precisely the byte stream
 that would have gone to the paper.
 
 ```
-Loyverse POS ──TCP 9100──► Print Gateway ──► (restructure) ──► Bluetooth printer
+Loyverse POS ──TCP 9100──► Print Gateway ──► (restructure) ──► Bluetooth or USB printer
    (same Android device)        │
-                               └──► on-screen preview while there is no printer
+                               └──► on-screen preview of every job
 ```
 
-Because the POS and the gateway are on the same phone, this works with no
-internet, no cloud webhook, and no latency.
+Because the POS and the gateway are on the same phone, printing itself needs
+no network and no cloud webhook. Only issuing voucher codes talks to Omada.
 
 ## Status
 
-Working today:
-
-- listens on 9100 and accepts print jobs
-- decodes ESC/POS into readable text (alignment, bold, double width/height,
-  feeds, cuts, and skipping logo/barcode payloads so binary does not leak in)
-- shows each job as it would look on 58mm paper
-
-Not built yet:
-
-- the restructuring rules (this is the point of the exercise)
-- forwarding to the real Bluetooth printer, which the client has and we do not
-- persisting jobs across restarts; they are in memory only
+In daily use at a cafe since August 2026, over Bluetooth. USB printers
+(an OTG cable from the till) arrived in v1.2. What it does, what was learned
+on site and what is still open live in [docs/HANDOFF.md](../../docs/HANDOFF.md).
 
 ## Build and install
 

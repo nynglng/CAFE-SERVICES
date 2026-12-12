@@ -518,7 +518,7 @@ public class PrintServerService extends Service {
         if (Settings.printerAddress().length() == 0) {
             return;
         }
-        String problem = BluetoothPrinter.send(this, payload);
+        String problem = Printer.send(this, payload);
         if (problem != null) {
             Log.e(TAG, "could not print: " + problem);
             broadcastError("printer: " + problem);

@@ -1,4 +1,4 @@
-# Handoff — 29 October 2026 (the org list, and a reviver that works)
+# Handoff — 12 December 2026 (USB printers, and a second cafe)
 
 Where the project stands, so work can resume on another machine without
 re-deriving any of it.
@@ -134,6 +134,17 @@ Git Bash, `export MSYS_NO_PATHCONV=1` or the device paths get mangled.
 
 Every job writes its raw bytes and a `-replica.png` to that same `jobs/`
 directory, so the replica can be compared against the real print at any time.
+
+A replayed WiFi sale issues **real codes** in whichever Omada site the
+gateway is signed into, and a sale that already has codes is recognised by its
+receipt number. So before replaying a capture at a cafe, renumber its receipt
+in a copy (same length, e.g. `#1-0036` to `#9-9999`). Otherwise the test group
+could hand its code to a real sale that happens to carry the same number.
+`captures/20260831-205511-485.bin` is a 1x WiFi Voucher sale from the
+operator's own test store, which makes it a good one for this.
+
+The OPPO phone keeps a small log, and a print's line is pushed out within
+minutes. Run `adb logcat -G 16M` after connecting.
 
 ## How the phone holds an Omada session
 
@@ -367,6 +378,42 @@ Still on the table, both unproven:
 - The first print after an idle gap pays ~790ms to reopen the Bluetooth link.
   The 45-second keepalive could reconnect the printer as well as Omada.
 
+## USB printers (v1.2)
+
+The second cafe's till drives its printer through a USB OTG cable, not
+Bluetooth, so v1.2 adds USB. Printer → **Interface** picks Bluetooth or USB.
+Bluetooth is the default, so every older install carries on unchanged after an
+update. Both go through `Printer.send`, so receipts, slips and the test page
+come out the same either way.
+
+- **No driver needed.** The printer is a standard USB printer-class device
+  (class 7; the one at the cafe reports `0483:5743`). `UsbPrinter` writes the
+  same ESC/POS to its bulk OUT endpoint. USB has its own flow control, so
+  unlike Bluetooth there is no pause between chunks.
+- **Android hands a USB device to one app at a time, and forgets on every
+  unplug and restart.** `UsbAttachActivity` with `res/xml/usb_printers.xml`
+  lets the operator make the gateway the printer's default app, once. If
+  permission is still missing when a sale prints, the gateway asks for it and
+  that one slip fails. Reprinting the receipt in Loyverse then prints the same
+  codes.
+- **Loyverse must not have the USB printer in its own list.** It prints to the
+  gateway (Ethernet, `127.0.0.1`), and the gateway holds the printer.
+- **Wi-Fi debugging while the printer has the port.** The phone's only USB port
+  goes to the printer, so read its log over Wi-Fi instead. Run
+  `adb tcpip 5555` while it is still on the cable, then
+  `adb connect <phone ip>:5555`. That lasts until the phone restarts.
+
+**Proven on the OPPO test phone on 12 December**, against the cafe's own
+printer:
+- the test page printed, and so did a Loyverse sale over USB;
+- after a restart with the printer still plugged in, opening the gateway was
+  enough, and the next sale printed with no setup;
+- ColorOS showed its own floating "always turn on OTG" prompt once, and
+  printing went straight through.
+
+That OPPO has no auto-start option for the gateway, so there it has to be
+opened after a restart. The cafe's own device is what decides this.
+
 ## Seeing the print without the printer
 
 `tools/printer-sim.mjs` serves a paper roll at http://localhost:8080. Two
@@ -384,25 +431,42 @@ which is the proof that chunked RFCOMM writes deliver what was encoded.
 
 ## Open, in the order it matters
 
-1. **Put v1.1 on the cafe tablet.** The org-list fix was proven on the OPPO
-   phone, not on the tablet. An APK signed by a different PC's debug key will
-   not install over the one already there (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`),
-   and uninstalling to get past that deletes `jobs/`, the Omada sign-in and the
-   printer settings. So every release must be built with the same
-   `debug.keystore`. Copy that file between PCs by hand; it is gitignored, and
-   must stay out of the repo. After installing, grant **Display over other
-   apps**, then run `tools/watch-gateway.mjs` and leave it idle before
-   trusting it.
-2. **Multi-voucher spacing has never been on paper.** Two codes render
+1. **Install v1.2 at the second cafe**, on the device that runs their
+   Loyverse, with the printer on USB. The first cafe's tablet has run v1.1
+   since October. 1.2 changes nothing for Bluetooth, so the tablet only needs
+   updating when there is a reason to. At the second cafe:
+   - Loyverse: an Ethernet printer at `127.0.0.1`, in Text mode, with the USB
+     printer removed from its list.
+   - Their receipts must have **no printed logo**. Any image in the job turns
+     the replica, and so the voucher slip, off.
+   - The WiFi item's name must contain "wifi" or "wi-fi".
+   - The gateway: sign in to their Omada, type their Wi-Fi name, grant
+     **Display over other apps**, and tick "use by default" when the printer
+     is plugged in.
+   - Their site already held 1000 vouchers before the gateway touched it. Check
+     whether they are Permanent ones, as the first cafe's were.
+
+   An APK signed by a different PC's debug key will not install over an
+   existing one (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Uninstalling to get
+   past that deletes `jobs/`, the Omada sign-in and the printer settings, so
+   every release must be built with the same `debug.keystore`. Copy that file
+   between PCs by hand; it is gitignored and must stay out of the repo.
+2. **Long item names lose a space from their third row on.**
+   `ReceiptParser.joinName` compares the whole name so far against the
+   22-column field, instead of the row just read. Continuation rows on 58mm
+   also hold 24 columns, not 22. A test item over 46 characters printed "d dd
+   d" where Loyverse had "d d d". Names that fit on two rows are unaffected.
+   The capture is `captures/20261212-211420-700.bin`.
+3. **Multi-voucher spacing has never been on paper.** Two codes render
    correctly - see the 33mm slip in `captures/` - but nothing above one voucher
    has been physically printed.
-3. **The phone must stay awake and charged.** The service is foreground and
+4. **The phone must stay awake and charged.** The service is foreground and
    START_STICKY, but no work has been done on battery optimisation, and the
    staff will not be taught to restart anything.
-4. **1913 legacy Permanent vouchers** still sit on the site and can never
+5. **1913 legacy Permanent vouchers** still sit on the site and can never
    expire; cleanup will not touch them, by design. They are 38% of the 5000
    cap. Deleting them is a job for the portal, by hand, when convenient.
-5. **Receipt shapes still unseen.** Refunds (the amount pattern has no minus
+6. **Receipt shapes still unseen.** Refunds (the amount pattern has no minus
    sign, though a `- 30.00` discount renders correctly), variants and
    modifiers, a store logo (which would make `hasImage()` true and disable the
    replica entirely), and five-figure totals.

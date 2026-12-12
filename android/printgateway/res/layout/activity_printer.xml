@@ -29,14 +29,13 @@
             android:textSize="12sp"
             android:text="Interface" />
 
-        <TextView
+        <Spinner
+            android:id="@+id/interfaceSpinner"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textSize="16sp"
-            android:paddingBottom="4dp"
-            android:text="Bluetooth" />
+            android:layout_height="wrap_content" />
 
         <TextView
+            android:id="@+id/printerHeading"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingTop="12dp"

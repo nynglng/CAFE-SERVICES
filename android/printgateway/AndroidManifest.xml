@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.cafeservices.printgateway"
-    android:versionCode="6"
-    android:versionName="1.1">
+    android:versionCode="7"
+    android:versionName="1.2">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="33" />
+
+    <!-- A printer on a USB cable needs the device to act as USB host. Not
+         required: a Bluetooth-only gateway must still install everywhere. -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <!-- The gateway is a TCP server on the device; Loyverse connects to it. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -79,6 +83,23 @@
     <activity
         android:name=".OmadaLoginActivity"
         android:label="Connect Omada" />
+
+    <!-- Plugging in a USB printer lands here. The filter is what lets the
+         operator make the gateway its default once, after which Android grants
+         the printer to it on every replug and reboot. See UsbAttachActivity. -->
+    <activity
+        android:name=".UsbAttachActivity"
+        android:exported="true"
+        android:excludeFromRecents="true"
+        android:noHistory="true"
+        android:theme="@android:style/Theme.NoDisplay">
+        <intent-filter>
+            <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+        </intent-filter>
+        <meta-data
+            android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+            android:resource="@xml/usb_printers" />
+    </activity>
 
   </application>
 </manifest>

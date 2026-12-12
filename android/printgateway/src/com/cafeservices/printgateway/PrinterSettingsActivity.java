@@ -40,9 +40,11 @@ public class PrinterSettingsActivity extends Activity {
     private EditText drawerCommands;
     private EditText ssid;
     private TextView chosenPrinter;
+    private TextView printerHeading;
     private TextView omadaState;
     private TextView slipPreview;
     private Switch printReceipts;
+    private Spinner interfaceSpinner;
     private Spinner paperSpinner;
     private Spinner widthSpinner;
     private Spinner dpiSpinner;
@@ -65,9 +67,11 @@ public class PrinterSettingsActivity extends Activity {
         drawerCommands = (EditText) findViewById(R.id.drawerCommands);
         ssid = (EditText) findViewById(R.id.ssidField);
         chosenPrinter = (TextView) findViewById(R.id.printerChosen);
+        printerHeading = (TextView) findViewById(R.id.printerHeading);
         omadaState = (TextView) findViewById(R.id.omadaState);
         slipPreview = (TextView) findViewById(R.id.slipPreview);
         printReceipts = (Switch) findViewById(R.id.printReceipts);
+        interfaceSpinner = (Spinner) findViewById(R.id.interfaceSpinner);
         paperSpinner = (Spinner) findViewById(R.id.paperSpinner);
         widthSpinner = (Spinner) findViewById(R.id.widthSpinner);
         dpiSpinner = (Spinner) findViewById(R.id.dpiSpinner);
@@ -82,6 +86,26 @@ public class PrinterSettingsActivity extends Activity {
         ssid.setText(Settings.ssid());
         printReceipts.setChecked(Settings.printReceipts());
 
+        List<String> interfaces = java.util.Arrays.asList(Settings.INTERFACE_CHOICES);
+        fill(interfaceSpinner, interfaces);
+        select(interfaceSpinner, interfaces, Settings.printerInterface());
+        interfaceSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View v, int i, long id) {
+                String chosen = Settings.INTERFACE_CHOICES[i];
+                // Saved at once rather than on the way out, because Search
+                // needs to know which kind of printer to look for.
+                if (!chosen.equals(Settings.printerInterface())) {
+                    Settings.setPrinterInterface(chosen);
+                    Printer.dropAll();
+                }
+                showPrinter();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
         fill(paperSpinner, PaperProfile.names());
         select(paperSpinner, PaperProfile.names(), PaperProfile.configured().name);
         fill(widthSpinner, millimetres(Settings.PRINT_WIDTH_CHOICES));
@@ -101,12 +125,17 @@ public class PrinterSettingsActivity extends Activity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        PrinterPicker.show(PrinterSettingsActivity.this, new Runnable() {
+                        Runnable chosen = new Runnable() {
                             @Override
                             public void run() {
                                 showPrinter();
                             }
-                        });
+                        };
+                        if (Settings.usb()) {
+                            PrinterPicker.showUsb(PrinterSettingsActivity.this, chosen);
+                        } else {
+                            PrinterPicker.show(PrinterSettingsActivity.this, chosen);
+                        }
                     }
                 });
 
@@ -207,7 +236,7 @@ public class PrinterSettingsActivity extends Activity {
             @Override
             public void run() {
                 android.graphics.Bitmap page = TestPage.render(PaperProfile.configured());
-                final String problem = BluetoothPrinter.send(PrinterSettingsActivity.this,
+                final String problem = Printer.send(PrinterSettingsActivity.this,
                         EscPosEncoder.encode(page, false));
                 runOnUiThread(new Runnable() {
                     @Override
@@ -222,6 +251,7 @@ public class PrinterSettingsActivity extends Activity {
     }
 
     private void showPrinter() {
+        printerHeading.setText(Settings.printerInterface() + " printer");
         String name = Settings.printerName();
         chosenPrinter.setText(name.length() > 0 ? name : "Not set");
     }
